@@ -7,7 +7,7 @@ import { choices, pick, readSettings } from '../domain/deviceChoices.js';
 const emit = defineEmits(['meet']);
 const { directions, direction, directionsLoading, loadDirections, outputs, outputDevice,
   microphones, microphone, authorizeDevices, state, message, start, stop,
-  originalDisplay, translatedDisplay, pendingAudio, receivedAudio } = useGeminiStream('', { preview: true });
+  originalDisplay, translatedDisplay, pendingAudio, audioArrived, receivedAudio } = useGeminiStream('', { preview: true });
 const devices = computed(() => choices(microphones.value, outputs.value));
 const active = computed(() => state.value !== 'STOPPED');
 const { toneError, testSound } = useTestTone(() => outputDevice.value, active);
@@ -19,9 +19,12 @@ watch(devices, ({ mic, ears }) => {
 }, { flush: 'sync' });
 const status = computed(() => {
   if (state.value !== 'RUNNING') return '正在連線…';
-  if (pendingAudio.value) return '已收到譯音，正在播放。';
-  if (receivedAudio.value) return '譯音已播放完畢，可以繼續說話。';
-  if (translatedDisplay.value) return '已收到譯文，尚未收到有聲的譯音。';
+  const output = devices.value.ears.find(d => d.deviceId === outputDevice.value)?.label || '所選裝置';
+  if (pendingAudio.value) return `已將譯音排入播放，輸出至 ${output}。`;
+  if (receivedAudio.value) return `播放佇列已清空。若沒聽到聲音，請檢查 ${output} 的音量與分頁靜音。`;
+  if (audioArrived.value) return '已收到音訊，目前只有靜音或極低音量。';
+  if (translatedDisplay.value) return '已收到譯文，尚未收到音訊。';
+  if (originalDisplay.value) return '已辨識原文，等待翻譯。';
   return '請說話，等聽完譯音再按停止。';
 });
 const busy = ref(false);
@@ -58,7 +61,7 @@ async function listen() {
       <option v-for="item in directions" :key="item.id" :value="item.id">{{ labels[item.id] || item.name }}</option>
     </select>
     <p>戴上耳機，允許麥克風後，等「請說話」再開口。</p>
-    <p class="muted">Google 會翻譯你的語音並嘗試保留聲線，譯音只在本機播放。每次最多 3 分鐘。請勿在通話中試聽。</p>
+    <p class="muted">語音會送至 Google 翻譯，並在本機以固定男聲播放。每次最多 3 分鐘。請勿在通話中試聽。</p>
     <div v-if="devices.mic.length && devices.ears.length">
       <label>麥克風<select v-model="microphone" :disabled="busy || active">
         <option v-for="d in devices.mic" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>

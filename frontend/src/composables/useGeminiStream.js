@@ -24,12 +24,16 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
   const translatedDisplay = computed(() => formatCaption(translated.value));
   let socket, media, context, source, node;
   let generation = 0;
+  const audioArrived = ref(false);
   const receivedAudio = ref(false);
   const pendingAudio = ref(false);
   const playback = createPcmPlayback(() => context, () => {
     message.value = '語音輸出落後，已停止測試，避免播放過期譯音。';
     stop();
-  }, pending => { pendingAudio.value = pending; });
+  }, pending => {
+    pendingAudio.value = pending;
+    if (pending) receivedAudio.value = true;
+  });
 
   const listening = createListening(playback);
 
@@ -88,6 +92,7 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
     if (state.value !== 'STOPPED' || !direction.value) return;
     state.value = 'CONNECTING';
     message.value = '';
+    audioArrived.value = false;
     receivedAudio.value = false;
     original.value = '';
     translated.value = '';
@@ -136,10 +141,9 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
         if (event.data instanceof ArrayBuffer) {
           try {
             if (context?.state !== 'running') throw new Error();
+            if (!event.data.byteLength || event.data.byteLength % 2) throw new Error();
+            audioArrived.value = true;
             listening.play(event.data);
-            if (!receivedAudio.value && new Int16Array(event.data).some(sample => Math.abs(sample) > 32)) {
-              receivedAudio.value = true;
-            }
           } catch {
             message.value = '無法播放譯音，請確認輸出裝置後重新開始。';
             stop();
@@ -216,5 +220,5 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
     stop();
   });
 
-  return { direction, directions, directionsLoading, state, message, ...devices, listening, pendingAudio, receivedAudio, audioLevel, originalDisplay, translatedDisplay, hotkeyStatus, enableHotkeys, disableHotkeys, loadDirections, start, startOriginal, startTranslation, stop };
+  return { direction, directions, directionsLoading, state, message, ...devices, listening, pendingAudio, audioArrived, receivedAudio, audioLevel, originalDisplay, translatedDisplay, hotkeyStatus, enableHotkeys, disableHotkeys, loadDirections, start, startOriginal, startTranslation, stop };
 }

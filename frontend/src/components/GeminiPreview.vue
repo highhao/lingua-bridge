@@ -70,7 +70,7 @@ const { toneError, testSound } = useTestTone(() => receive.outputDevice, step);
           <p v-if="send.outputDevice" class="muted">已偵測到 {{ devices.cable.find(d => d.deviceId === send.outputDevice)?.label }}</p>
           <p>在 Meet 選 <strong>CABLE Output</strong> 當麥克風，喇叭選耳機。</p>
           <p>接著選取 Meet 分頁，勾選「分享分頁音訊」。</p>
-          <p class="muted">Google 會持續轉錄、翻譯並模擬聲線。請先取得雙方同意，每次最多 3 分鐘。</p>
+          <p class="muted">Google 會持續轉錄與翻譯，中英文譯音均使用固定男聲。請先取得雙方同意，每次最多 3 分鐘。</p>
           <template v-if="ready">
             <button :disabled="busy || !send.outputDevice" @click="start">選擇 Meet 分頁並開始翻譯</button>
             <details>

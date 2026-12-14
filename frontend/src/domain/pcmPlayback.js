@@ -1,6 +1,7 @@
 /** Queue 24 kHz mono PCM without accumulating stale audio indefinitely. */
 export function createPcmPlayback(getContext, onOverload, onPending = () => {}) {
   let nextPlayback = 0;
+  const audibleNodes = new Set();
   const playbackNodes = new Set();
 
   function clear() {
@@ -9,6 +10,7 @@ export function createPcmPlayback(getContext, onOverload, onPending = () => {}) 
       try { playing.stop(); } catch { /* Already stopped. */ }
     }
     playbackNodes.clear();
+    audibleNodes.clear();
     onPending(false);
     nextPlayback = 0;
   }
@@ -22,8 +24,10 @@ export function createPcmPlayback(getContext, onOverload, onPending = () => {}) 
     }
     const samples = new Int16Array(data);
     const buffer = context.createBuffer(1, samples.length, 24000);
+    let peak = 0;
     const output = buffer.getChannelData(0);
     for (let index = 0; index < samples.length; index++) {
+      peak = Math.max(peak, Math.abs(samples[index]));
       output[index] = samples[index] / 32768;
     }
     const player = context.createBufferSource();
@@ -31,12 +35,17 @@ export function createPcmPlayback(getContext, onOverload, onPending = () => {}) 
     player.connect(context.destination);
     playbackNodes.add(player);
     player.onended = () => {
-      if (playbackNodes.delete(player) && !playbackNodes.size) onPending(false);
+      playbackNodes.delete(player);
+      if (audibleNodes.delete(player) && !audibleNodes.size) onPending(false);
       player.disconnect();
     };
     nextPlayback = Math.max(nextPlayback, context.currentTime);
     player.start(nextPlayback);
-    onPending(true);
+    // Ignore near-silent PCM for the indicator only. Preserve timing and samples.
+    if (peak > 32) {
+      audibleNodes.add(player);
+      onPending(true);
+    }
     nextPlayback += buffer.duration;
   }
 

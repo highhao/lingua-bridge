@@ -20,7 +20,7 @@ class GeminiAudioTest(unittest.TestCase):
         with patch.dict('os.environ', {'GEMINI_API_KEY': 'test-only'}):
             self.assertEqual(gemini_live.api_key(), 'test-only')
 
-    def test_both_directions_use_live_speaker_matching(self):
+    def test_both_directions_use_the_same_fixed_voice(self):
         for target in ('en', 'zh-TW'):
             with self.subTest(target=target), patch('google.genai.Client') as client:
                 gemini_live.connect('test-only', target)
@@ -29,7 +29,8 @@ class GeminiAudioTest(unittest.TestCase):
                 self.assertEqual(arguments['model'], gemini_live.MODEL)
                 self.assertEqual(config.translation_config.target_language_code, target)
                 self.assertFalse(config.translation_config.echo_target_language)
-                self.assertNotIn('speech_config', config.model_dump(exclude_none=True))
+                voice = config.speech_config.voice_config.prebuilt_voice_config
+                self.assertEqual(voice.voice_name, 'Puck')
                 self.assertEqual(config.system_instruction, gemini_live.TRANSLATION_CONTEXT[target])
                 self.assertIsNotNone(config.input_audio_transcription)
                 self.assertIsNotNone(config.output_audio_transcription)

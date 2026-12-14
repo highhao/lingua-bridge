@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 
 MODEL = 'gemini-4-live-translate'
+# TODO: 評估個人聲線校正。驗證長停頓、連續交談與重連後的音色一致性，再考慮恢復即時聲線匹配。
+TRANSLATION_VOICE = 'Puck'
 ROOT = Path(__file__).resolve().parents[1]
 TRANSLATION_CONTEXT = {
     'en': 'Translate spoken Taiwanese Mandarin Chinese into natural English for a conversation. Preserve the speaker’s intended meaning, numbers, names and negation.',
@@ -39,9 +41,13 @@ def connect(key, target):
     from google.genai import types
 
     client = genai.Client(api_key=key, http_options={'api_version': 'v1beta'})
-    # Omit speech_config so Live Translate follows the current speaker in either direction.
     config = types.LiveConnectConfig(
         response_modalities=['AUDIO'],
+        speech_config=types.SpeechConfig(
+            voice_config=types.VoiceConfig(
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=TRANSLATION_VOICE)
+            )
+        ),
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         system_instruction=TRANSLATION_CONTEXT[target],
