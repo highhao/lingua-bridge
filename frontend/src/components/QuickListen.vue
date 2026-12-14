@@ -58,7 +58,7 @@ async function listen() {
       <option v-for="item in directions" :key="item.id" :value="item.id">{{ labels[item.id] || item.name }}</option>
     </select>
     <p>戴上耳機，允許麥克風後，等「請說話」再開口。</p>
-    <p class="muted">語音會送到 Google 翻譯，在這台電腦播放，最多 3 分鐘。請勿在通話中試聽。</p>
+    <p class="muted">Google 會翻譯你的語音並嘗試保留聲線，譯音只在本機播放。每次最多 3 分鐘。請勿在通話中試聽。</p>
     <div v-if="devices.mic.length && devices.ears.length">
       <label>麥克風<select v-model="microphone" :disabled="busy || active">
         <option v-for="d in devices.mic" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>

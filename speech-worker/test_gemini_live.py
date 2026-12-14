@@ -20,16 +20,19 @@ class GeminiAudioTest(unittest.TestCase):
         with patch.dict('os.environ', {'GEMINI_API_KEY': 'test-only'}):
             self.assertEqual(gemini_live.api_key(), 'test-only')
 
-    def test_translation_config_uses_fixed_voice_and_sets_context(self):
-        with patch('google.genai.Client') as client:
-            gemini_live.connect('test-only', 'en')
-            arguments = client.return_value.aio.live.connect.call_args.kwargs
-            config = arguments['config']
-            self.assertEqual(arguments['model'], gemini_live.MODEL)
-            self.assertEqual(config.translation_config.target_language_code, 'en')
-            self.assertFalse(config.translation_config.echo_target_language)
-            self.assertEqual(config.speech_config.voice_config.prebuilt_voice_config.voice_name, gemini_live.PRESET_VOICES['en'])
-            self.assertIn('Taiwanese Mandarin', config.system_instruction)
+    def test_both_directions_use_live_speaker_matching(self):
+        for target in ('en', 'zh-TW'):
+            with self.subTest(target=target), patch('google.genai.Client') as client:
+                gemini_live.connect('test-only', target)
+                arguments = client.return_value.aio.live.connect.call_args.kwargs
+                config = arguments['config']
+                self.assertEqual(arguments['model'], gemini_live.MODEL)
+                self.assertEqual(config.translation_config.target_language_code, target)
+                self.assertFalse(config.translation_config.echo_target_language)
+                self.assertNotIn('speech_config', config.model_dump(exclude_none=True))
+                self.assertEqual(config.system_instruction, gemini_live.TRANSLATION_CONTEXT[target])
+                self.assertIsNotNone(config.input_audio_transcription)
+                self.assertIsNotNone(config.output_audio_transcription)
 
 
 if __name__ == '__main__':

@@ -44,7 +44,7 @@ section{margin:20px auto;background:white;padding:14mm;max-width:210mm;min-heigh
 
 <p>早期短錄音流程要等使用者停止才翻譯，試用時曾等約十秒。優先改為持續串流，保留短音檔做回歸測試。Spring Boot 提供本機憑證與方向查詢，Python 直接處理 <a href="https://ai.google.dev/gemini-api/docs/live-translate">Gemini 語音串流</a>，每個方向各限一條連線，避免重複送出占用接收名額。</p>
 
-<p>已測試重複連線拒絕與逾時釋放。每條譯音串流上限 180 秒，本機已聽見譯音，但先前 Meet 測試仍傳出中文，送達與延遲待複驗。先確認兩人能順利接話，為降低辨識與裝置整合成本，暫不做多人辨識、聲線複製或手機版。</p>
+<p>第一版以 Windows 和 Meet 驗證一對一通話，每條串流最多 180 秒。譯音嘗試保留說話者的語氣與聲線，效果待測。本機已有譯音，Meet 遠端曾聽到中文。先解決送達問題，再評估個人聲線校正、多人辨識與其他平台。</p>
 
 <h2>Q4　如何找到第一批使用者？</h2>
 

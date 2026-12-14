@@ -10,8 +10,6 @@ TRANSLATION_CONTEXT = {
     'en': 'Translate spoken Taiwanese Mandarin Chinese into natural English for a conversation. Preserve the speaker’s intended meaning, numbers, names and negation.',
     'zh-TW': 'Translate English into conversational Taiwanese Mandarin (台灣華語) using Traditional Chinese and everyday Taiwan vocabulary. Use natural Taiwan pronunciation and a brisk conversational pace, with short, fluent phrases and no unnecessary pauses. Preserve meaning, names, numbers and negation. Translate only.',
 }
-# One documented preset per direction; configured once per connection and reused.
-PRESET_VOICES = {'en': 'Puck', 'zh-TW': 'Kore'}
 
 
 def api_key():
@@ -41,15 +39,13 @@ def connect(key, target):
     from google.genai import types
 
     client = genai.Client(api_key=key, http_options={'api_version': 'v1beta'})
+    # Omit speech_config so Live Translate follows the current speaker in either direction.
     config = types.LiveConnectConfig(
         response_modalities=['AUDIO'],
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         system_instruction=TRANSLATION_CONTEXT[target],
         translation_config=types.TranslationConfig(target_language_code=target, echo_target_language=False),
-        speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
-            prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=PRESET_VOICES[target])
-        )),
     )
     return client.aio.live.connect(model=MODEL, config=config)
 

@@ -69,7 +69,7 @@ const { toneError, testSound } = useTestTone(() => receive.outputDevice, step);
           </select>
           <p v-if="send.outputDevice" class="muted">已偵測到 {{ devices.cable.find(d => d.deviceId === send.outputDevice)?.label }}</p>
           <p>Meet 麥克風請選 <strong>CABLE Output</strong>，喇叭選耳機。啟動前說話，對方應聽不到你。</p>
-          <p class="muted">語音會送到 Google，請先取得同意。回聽前請離開通話並戴耳機。</p>
+          <p class="muted">Google 會翻譯語音並模擬說話者的聲線。請先取得雙方同意。回聽前請離開通話並戴耳機。</p>
           <template v-if="ready">
             <button class="link" :disabled="busy || !send.outputDevice" @click="check">通話前測試虛擬麥克風</button>
             <p v-if="problem" role="alert">{{ problem }}</p>

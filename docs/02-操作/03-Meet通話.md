@@ -1,6 +1,6 @@
 # Google Meet 通話
 
-只在操作工具的 Windows 電腦安裝 [VB-CABLE](02-VB-CABLE安裝.md)。對方照常用電腦或手機加入。語音會送至 Google，請先取得雙方同意。每次最多 3 分鐘。
+只在操作工具的 Windows 電腦安裝 [VB-CABLE](02-VB-CABLE安裝.md)。對方照常用電腦或手機加入。Google 會翻譯語音並嘗試模擬說話者的聲線，請先取得雙方同意。每次最多 3 分鐘。
 
 ## 1. 確認裝置
 
