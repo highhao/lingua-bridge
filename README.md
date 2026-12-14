@@ -14,7 +14,7 @@
 
 ## 安裝與啟動
 
-在 GitHub 選 Code → Download ZIP。解壓縮後，在有三個 .bat 的資料夾開啟 PowerShell。
+登入有存取權的 GitHub 帳號，**[下載專案 ZIP](https://github.com/highhao/lingua-bridge/archive/refs/heads/main.zip)** 並解壓縮。開啟含有 `start-backend.bat` 的資料夾，在檔案總管網址列輸入 `powershell`，按 Enter。
 
 **只測後端**　執行下方第一行，再雙擊 `start-backend.bat`。[Swagger](http://127.0.0.1:8081/swagger-ui/index.html) · [Postman](docs/02-後端.md#postman)
 
