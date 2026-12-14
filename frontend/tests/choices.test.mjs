@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choices, pick } from '../src/domain/deviceChoices.js';
+import { choices, pick, microphoneConstraints } from '../src/domain/deviceChoices.js';
 
 test('separates the physical mic, headphones and cable; never silently replaces a saved device', () => {
   const d = (deviceId, label) => ({ deviceId, label });
-  const { mic, ears, cable } = choices([d('1','CABLE Output'),d('2','USB Mic')],
+  const { mic, ears, cable } = choices([d('1','CABLE Output'),d('2','USB Mic'),d('3','Loopback'),d('4','立體聲混音')],
     [d('default','Default'),d('3','CABLE Input'),d('4','Speakers'),d('5','耳機')]);
   assert.deepEqual(mic.map(x=>x.deviceId), ['2']);
   assert.equal(pick(ears,'',/耳機/),'5');
@@ -30,4 +30,10 @@ test('Windows Pack46 localized speakers route only to outbound; 16 Ch is exclude
     assert.ok(validateOutput(route, cable));
     assert.ok(validateOutput(route, multi));
   }
+});
+test('speech capture requests reduced filtering without replacing the selected mic', () => {
+  assert.deepEqual(microphoneConstraints('mic-1').audio, {
+    deviceId: { exact: 'mic-1' }, echoCancellation: { ideal: true }, noiseSuppression: { ideal: false }
+  });
+  assert.deepEqual(microphoneConstraints('').audio, { echoCancellation: { ideal: true }, noiseSuppression: { ideal: false } });
 });

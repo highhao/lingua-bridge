@@ -28,7 +28,7 @@ class GeminiAudioTest(unittest.TestCase):
                 config = arguments['config']
                 self.assertEqual(arguments['model'], gemini_live.MODEL)
                 self.assertEqual(config.translation_config.target_language_code, target)
-                self.assertFalse(config.translation_config.echo_target_language)
+                self.assertTrue(config.translation_config.echo_target_language)
                 voice = config.speech_config.voice_config.prebuilt_voice_config
                 self.assertEqual(voice.voice_name, 'Puck')
                 self.assertEqual(config.system_instruction, gemini_live.TRANSLATION_CONTEXT[target])

@@ -9,7 +9,12 @@ MODEL = 'gemini-4-live-translate'
 TRANSLATION_VOICE = 'Puck'
 ROOT = Path(__file__).resolve().parents[1]
 TRANSLATION_CONTEXT = {
-    'en': 'Translate spoken Taiwanese Mandarin Chinese into natural English for a conversation. Preserve the speaker’s intended meaning, numbers, names and negation.',
+    'en': (
+        'Translate spoken Taiwanese Mandarin Chinese into natural conversational English. '
+        'Speak at a brisk, clear pace. Translate each complete thought as soon as its meaning '
+        'is clear, without waiting for the whole paragraph. Avoid unnecessary pauses. '
+        'Preserve meaning, names, numbers and negation. Translate only.'
+    ),
     'zh-TW': 'Translate English into conversational Taiwanese Mandarin (台灣華語) using Traditional Chinese and everyday Taiwan vocabulary. Use natural Taiwan pronunciation and a brisk conversational pace, with short, fluent phrases and no unnecessary pauses. Preserve meaning, names, numbers and negation. Translate only.',
 }
 
@@ -51,7 +56,7 @@ def connect(key, target):
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         system_instruction=TRANSLATION_CONTEXT[target],
-        translation_config=types.TranslationConfig(target_language_code=target, echo_target_language=False),
+        translation_config=types.TranslationConfig(target_language_code=target, echo_target_language=True),
     )
     return client.aio.live.connect(model=MODEL, config=config)
 

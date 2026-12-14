@@ -1,9 +1,13 @@
 import { isCableInput, isVirtualCable } from './outputRouting.js';
 
 const fixed = d => d.label && !['default', 'communications', ''].includes(d.deviceId);
+export function isPlaybackCapture(label = '') {
+  return isVirtualCable(label) || /stereo mix|立體聲混音|loopback|what u hear|wave out mix|voicemeeter output/i.test(label);
+}
+
 export function choices(inputs, outputs) {
   return {
-    mic: inputs.filter(d => fixed(d) && !isVirtualCable(d.label) && !/stereo mix|立體聲混音/i.test(d.label)),
+    mic: inputs.filter(d => fixed(d) && !isPlaybackCapture(d.label)),
     ears: outputs.filter(d => fixed(d) && !isVirtualCable(d.label)),
     cable: outputs.filter(d => fixed(d) && isCableInput(d.label)),
   };
@@ -28,4 +32,11 @@ export function cableCapture(inputs) {
   const candidates = inputs.filter(d => fixed(d) && isVirtualCable(d.label)
     && !/16\s*ch|cable\s+input/i.test(d.label));
   return candidates.length === 1 ? candidates[0] : null;
+}
+
+// Keep soft onsets after pauses. Request echo cancellation for translated playback.
+export function microphoneConstraints(deviceId) {
+  const audio = { echoCancellation: { ideal: true }, noiseSuppression: { ideal: false } };
+  if (deviceId) audio.deviceId = { exact: deviceId };
+  return { audio };
 }

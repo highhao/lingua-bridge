@@ -1,18 +1,14 @@
 <script setup>
-import { defineAsyncComponent, ref } from 'vue';
+import { ref } from 'vue';
 import GeminiPreview from './components/GeminiPreview.vue';
 import QuickListen from './components/QuickListen.vue';
 
 const mode = ref('');
-const diagnostics = location.hash === '#tools';
-const Tools = defineAsyncComponent(() => import('./components/Diagnostics.vue'));
 </script>
 
 <template>
   <main class="shell">
     <header><span class="logo" aria-hidden="true">〽</span> Lingua Bridge</header>
-    <Tools v-if="diagnostics" />
-    <template v-else>
       <p class="tagline">你說中文，對方聽英文。對方說英文，你聽中文。</p>
       <section v-if="!mode" class="panel">
         <h1>你想怎麼使用？</h1><p class="muted">兩種方式都需要網路，語音會送至 Google 翻譯。</p>
@@ -27,7 +23,6 @@ const Tools = defineAsyncComponent(() => import('./components/Diagnostics.vue'))
       <GeminiPreview v-else />
       <button v-if="mode" class="link" @click="mode = ''">← 停止並回到選擇畫面</button>
       <footer>Windows · Google Meet 一對一語音翻譯</footer>
-    </template>
   </main>
 </template>
 

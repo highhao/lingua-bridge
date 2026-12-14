@@ -68,8 +68,9 @@ const { toneError, testSound } = useTestTone(() => receive.outputDevice, step);
             <option v-for="d in devices.cable" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
           </select>
           <p v-if="send.outputDevice" class="muted">已偵測到 {{ devices.cable.find(d => d.deviceId === send.outputDevice)?.label }}</p>
-          <p>在 Meet 選 <strong>CABLE Output</strong> 當麥克風，喇叭選耳機。</p>
-          <p>接著選取 Meet 分頁，勾選「分享分頁音訊」。</p>
+          <p>① 在 Meet 先靜音，開啟「設定 → 音訊」。麥克風選 <strong>CABLE Output</strong>，喇叭選耳機。</p>
+          <p>② 按下方按鈕，選「Chrome 分頁」中的 Meet，開啟<strong>「分享分頁音訊」</strong>再按「分享」。</p>
+          <p class="muted">只有你需要設定。對方照常通話即可，雙方都不用在 Meet 內分享螢幕。</p>
           <p class="muted">Google 會持續轉錄與翻譯，中英文譯音均使用固定男聲。請先取得雙方同意，每次最多 3 分鐘。</p>
           <template v-if="ready">
             <button :disabled="busy || !send.outputDevice" @click="start">選擇 Meet 分頁並開始翻譯</button>
@@ -99,10 +100,10 @@ const { toneError, testSound } = useTestTone(() => receive.outputDevice, step);
       </div>
       <p v-if="receive.state === 'RUNNING' && !receive.listening.tabMuted" class="muted">無法確認 Meet 原音已關閉，為避免混音，暫停中文譯音。仍可查看繁中字幕。</p>
       <div class="route">
-        <div>送給對方的聲音<br><strong aria-live="polite">{{ send.state === 'ORIGINAL' ? '中文原聲' : send.state === 'RUNNING' ? '英文譯音' : '尚未送出' }}</strong></div>
-        <button class="secondary" :disabled="!live" @click="toggle">{{ send.state === 'ORIGINAL' ? '改送英文譯音' : '改送中文原聲' }}</button>
+        <div>送給對方的聲音<br><strong aria-live="polite">{{ send.state === 'ORIGINAL' ? '我的原聲' : send.state === 'RUNNING' ? '英文譯音' : '尚未送出' }}</strong></div>
+        <button class="secondary" :disabled="!live" @click="toggle">{{ send.state === 'ORIGINAL' ? '改送英文譯音' : '改送我的原聲' }}</button>
       </div>
-      <p class="muted">Meet 麥克風請只選 CABLE Output。若停止後仍聽到中文，請先在 Meet 靜音並檢查麥克風。</p>
+      <p v-if="live" role="status">請確認 Meet 麥克風是 <strong>CABLE Output</strong>，再解除 Meet 靜音。切換原聲或譯音時不用換麥克風。</p>
       <button class="stop" @click="stop">停止翻譯</button>
       <p class="muted">{{ send.hotkeyStatus === 'READY' ? 'Ctrl + Shift + F10 切換送出　·　Ctrl + Shift + F11 停止' : '快捷鍵尚未就緒，請使用上方按鈕。' }}</p>
     </template>

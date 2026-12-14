@@ -6,8 +6,19 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 import gemini_live
 import gemini_session
-from stream_pipeline import Direction, Language
+from stream_errors import public_error
+from enum import Enum
 from local_access import is_allowed_connection
+
+class Direction(str, Enum):
+    INBOUND = 'INBOUND'
+    OUTBOUND = 'OUTBOUND'
+
+
+class Language(str, Enum):
+    EN = 'en'
+    ZH_TW = 'zh-TW'
+
 
 _lock = asyncio.Lock()
 _active = set()
@@ -49,10 +60,10 @@ def register(app, token_valid, allowed_origins):
             await gemini_session.run(websocket, key, target)
         except (WebSocketDisconnect, asyncio.CancelledError):
             pass
-        except Exception:
+        except Exception as error:
             # Do not log provider errors: they may contain credentials or speech.
             with contextlib.suppress(Exception):
-                await websocket.send_json({'type': 'ERROR', 'code': 'STREAM_FAILED'})
+                await websocket.send_json({'type': 'ERROR', 'code': public_error(error).value})
         finally:
             if admitted:
                 async with _lock:

@@ -1,8 +1,9 @@
 class PcmWorklet extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
     this.phase = 0;
-    this.buffer = new Float32Array(2560);
+    this.frameSize = options?.processorOptions?.fastOutbound ? 1280 : 2560;
+    this.buffer = new Float32Array(this.frameSize);
     this.index = 0;
     this.energy = 0;
     this.count = 0;
@@ -37,7 +38,7 @@ class PcmWorklet extends AudioWorkletProcessor {
         this.count++;
         if (this.index === this.buffer.length) {
           this.port.postMessage({ audio: this.buffer.buffer, level: Math.sqrt(this.energy / this.count) }, [this.buffer.buffer]);
-          this.buffer = new Float32Array(2560);
+          this.buffer = new Float32Array(this.frameSize);
           this.index = 0;
           this.energy = 0;
           this.count = 0;

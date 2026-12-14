@@ -1,5 +1,7 @@
+import { isPlaybackCapture, microphoneConstraints } from '../domain/deviceChoices.js';
+import { createAudioMonitor, streamError } from '../domain/streamStatus.js';
 import { createListening } from '../domain/listening.js';
-import { appendCaption, formatCaption } from '../domain/captions.js';
+import { appendCaption, formatCaption, updateLocalCaption } from '../domain/captions.js';
 import { requestMeetTab, suppressTabAudio } from '../domain/meetAudio.js';
 import { useAudioDevices } from './useAudioDevices.js';
 import { useVoiceHotkeys } from './useVoiceHotkeys.js';
@@ -14,9 +16,13 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
   const directions = ref([]);
   const directionsLoading = ref(true);
   const state = ref('STOPPED');
+  const hint = ref('');
+  let timer, monitor;
   const message = ref('');
   const original = ref('');
   const translated = ref('');
+  const localRows = ref([]);
+  const localDisplay = computed(() => localRows.value.map(row => row.text).filter(Boolean).join('\n'));
   const devices = useAudioDevices(state, message, stop);
   const { microphone, outputs, outputDevice, refreshMicrophones } = devices;
   const audioLevel = ref(0);
@@ -38,6 +44,9 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
   const listening = createListening(playback);
 
   function cleanup() {
+    clearInterval(timer);
+    monitor = null;
+    hint.value = '';
     listening.clear();
     node?.disconnect();
     source?.disconnect();
@@ -95,6 +104,7 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
     audioArrived.value = false;
     receivedAudio.value = false;
     original.value = '';
+    localRows.value = [];
     translated.value = '';
     const currentGeneration = ++generation;
     try {
@@ -105,16 +115,20 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
       if (!preview && !captureTab && !microphone.value) throw new Error('請重新選擇實體麥克風。');
       const acquired = captureTab
         ? await requestMeetTab()
-        : await navigator.mediaDevices.getUserMedia({ audio: microphone.value ? { deviceId: { exact: microphone.value } } : true });
+        : await navigator.mediaDevices.getUserMedia(microphoneConstraints(microphone.value));
       if (generation !== currentGeneration) { acquired.getTracks().forEach(track => track.stop()); return; }
       media = acquired;
-      if (!captureTab && /cable output/i.test(media.getAudioTracks()[0]?.label || '')) {
+      if (!captureTab && isPlaybackCapture(media.getAudioTracks()[0]?.label || '')) {
         throw new Error('請使用實體麥克風，避免重複收錄虛擬音訊。');
       }
       if (captureTab && media.getVideoTracks()[0]?.getSettings().displaySurface !== 'browser') {
         throw new Error('請選擇 Meet 瀏覽器分頁，不要分享整個螢幕或視窗。');
       }
-      if (!media.getAudioTracks().length) throw new Error('沒有取得音訊，請確認已分享分頁音訊。');
+      if (!media.getAudioTracks().length) {
+        throw new Error(captureTab
+          ? '未取得分頁音訊。請重選 Meet 分頁，開啟「分享分頁音訊」再按「分享」。'
+          : '未取得麥克風音訊，請重選實體麥克風。');
+      }
       const capturedTabMuted = captureTab && await suppressTabAudio(media.getAudioTracks()[0]);
       if (!captureTab) await refreshMicrophones();
       if (generation !== currentGeneration) return;
@@ -131,6 +145,10 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
       socket = new WebSocket(`ws://${location.host}/gemini-ws`);
       socket.binaryType = 'arraybuffer';
       const currentSocket = socket;
+      timer = setTimeout(() => {
+        message.value = streamError('STREAM_TIMEOUT');
+        stop();
+      }, 26000);
       socket.onopen = () => {
         if (generation === currentGeneration) {
           currentSocket.send(JSON.stringify({ token, direction: direction.value }));
@@ -152,30 +170,33 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
         }
         const payload = JSON.parse(event.data);
         if (!source && payload.type === 'LOADING') state.value = 'LOADING';
+        if (payload.type === 'LOCAL_ZH') localRows.value = updateLocalCaption(localRows.value, payload);
         if (payload.type === 'ORIGINAL') original.value = appendCaption(original.value, payload);
         if (payload.type === 'TRANSLATED') translated.value = appendCaption(translated.value, payload);
-        if (payload.type === 'ERROR' && payload.code === 'DIRECTION_BUSY') {
-          message.value = '這個方向正在使用中，請先停止另一個分頁或稍後重試。';
+        if (['ORIGINAL', 'TRANSLATED'].includes(payload.type) && payload.text) monitor?.caption();
+        if (payload.type === 'ERROR') {
+          message.value = streamError(payload.code);
           stop();
           return;
-        }
-        if (payload.type === 'ERROR') {
-          message.value = payload.code === 'KEY_MISSING'
-            ? '翻譯服務尚未設定完成，請查看啟動說明。'
-            : '翻譯服務中斷，請確認網路後重新開始。';
-          stop();
         }
         if (payload.type === 'TIME_LIMIT') {
           message.value = '本次 3 分鐘體驗已結束，可重新開始。';
           stop();
         }
         if (payload.type !== 'READY' || source || !context || !media) return;
+        clearTimeout(timer);
+        monitor = createAudioMonitor(performance.now());
+        timer = setInterval(() => { hint.value = monitor.check(performance.now()); }, 1000);
         source = context.createMediaStreamSource(media);
         listening.attach(preview || translatedOnly ? null : source, context, !captureTab || capturedTabMuted);
         // Analysis-only node. No physical microphone output in translation mode.
-        node = new AudioWorkletNode(context, 'pcm-worklet', { numberOfOutputs: 0 });
+        node = new AudioWorkletNode(context, 'pcm-worklet', {
+          numberOfOutputs: 0,
+          processorOptions: { fastOutbound: direction.value === 'OUTBOUND' },
+        });
         node.port.onmessage = ({ data }) => {
           if (generation !== currentGeneration || socket?.readyState !== WebSocket.OPEN || !data.audio) return;
+          monitor?.frame(data.level, performance.now());
           audioLevel.value = Math.min(100, Math.round(data.level * 500));
           if (socket.bufferedAmount > 131072) {
             message.value = '音訊積壓，已停止測試。';
@@ -192,8 +213,8 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
       };
       socket.onclose = event => {
         if (generation !== currentGeneration) return;
-        if (state.value !== 'STOPPED' && event.code !== 1000 && !message.value) {
-          message.value = '串流意外中斷。';
+        if (state.value !== 'STOPPED' && !message.value) {
+          message.value = event.code === 1008 ? '授權未通過，請重新整理頁面再試。' : '串流已關閉，請重新開始。';
         }
         cleanup();
         socket = null;
@@ -220,5 +241,5 @@ export function useGeminiStream(initialDirection = '', { preview = false } = {})
     stop();
   });
 
-  return { direction, directions, directionsLoading, state, message, ...devices, listening, pendingAudio, audioArrived, receivedAudio, audioLevel, originalDisplay, translatedDisplay, hotkeyStatus, enableHotkeys, disableHotkeys, loadDirections, start, startOriginal, startTranslation, stop };
+  return { direction, directions, directionsLoading, state, message, hint, ...devices, listening, pendingAudio, audioArrived, receivedAudio, audioLevel, originalDisplay, translatedDisplay, localDisplay, hotkeyStatus, enableHotkeys, disableHotkeys, loadDirections, start, startOriginal, startTranslation, stop };
 }

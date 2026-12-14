@@ -1,3 +1,5 @@
+import { shortenQueuedSpeech } from './speechTempo.js';
+
 /** Queue 24 kHz mono PCM without accumulating stale audio indefinitely. */
 export function createPcmPlayback(getContext, onOverload, onPending = () => {}) {
   let nextPlayback = 0;
@@ -22,7 +24,7 @@ export function createPcmPlayback(getContext, onOverload, onPending = () => {}) 
       onOverload();
       return;
     }
-    const samples = new Int16Array(data);
+    const samples = shortenQueuedSpeech(new Int16Array(data), nextPlayback - context.currentTime);
     const buffer = context.createBuffer(1, samples.length, 24000);
     let peak = 0;
     const output = buffer.getChannelData(0);

@@ -18,4 +18,4 @@ models/
 *.key
 *.p12
 *.pfx
-docs/read_screening_slides.py
+

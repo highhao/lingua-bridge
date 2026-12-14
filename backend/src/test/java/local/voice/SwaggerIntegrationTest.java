@@ -5,9 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.context.ApplicationContext;
-import local.voice.worker.translation.SessionWorker;
-import static org.junit.jupiter.api.Assertions.assertSame;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,15 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SwaggerIntegrationTest {
     @Autowired
     private MockMvc mvc;
-    @Autowired
-    private ApplicationContext context;
-
     @Test
-    void swaggerSpecificationIncludesSessionApiAndSecurityScheme() throws Exception {
+    void swaggerSpecificationIncludesLiveApiAndSecurityScheme() throws Exception {
         mvc.perform(get("/v3/api-docs").header("Host", "127.0.0.1:8081"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths['/api/v1/sessions'].post").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/languages'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/bootstrap'].get.responses['403']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/languages/gemini-directions'].get").exists())
                 .andExpect(jsonPath("$.components.securitySchemes.localToken.name").value("X-Local-Token"));
     }
@@ -35,15 +28,18 @@ class SwaggerIntegrationTest {
     void publishesSuccessAndFailureResponses() throws Exception {
         mvc.perform(get("/v3/api-docs").header("Host", "127.0.0.1:8081"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths['/api/v1/languages/gemini-directions'].get.responses['403']").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/sessions'].post.responses['409']").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/sessions/{id}/translate'].post.responses['200']").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/sessions/{id}/translate'].post.responses['413']").exists());
+                .andExpect(jsonPath("$.paths['/api/v1/languages/gemini-directions'].get.responses['403']").exists());
     }
 
     @Test
-    void sessionWorkerUsesSpringSingletonScope() {
-        assertSame(context.getBean(SessionWorker.class), context.getBean(SessionWorker.class));
+    void credentialIsNotCachedAndOnlyGetIsExempt() throws Exception {
+        mvc.perform(get("/api/v1/bootstrap").header("Host", "127.0.0.1:8081"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.token").isNotEmpty());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/bootstrap")
+                .header("Host", "127.0.0.1:8081")).andExpect(status().isForbidden());
     }
 
     @Test

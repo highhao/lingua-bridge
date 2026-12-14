@@ -1,7 +1,6 @@
 package local.voice;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -49,19 +48,4 @@ class LocalApiIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
-    @Test
-    void missingAudioReturnsStandardError() throws Exception {
-        mvc.perform(multipart("/api/v1/sessions/{id}/translate", UUID.randomUUID())
-                        .header("Host", HOST).header(TOKEN, token()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("SYS_002"));
-    }
-
-    @Test
-    void unknownSessionCannotCreateUtterance() throws Exception {
-        mvc.perform(post("/api/v1/sessions/{id}/utterances", UUID.randomUUID())
-                        .header("Host", HOST).header(TOKEN, token()))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("SESSION_001"));
-    }
 }

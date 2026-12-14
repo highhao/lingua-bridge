@@ -7,11 +7,8 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum TargetLanguage {
-    EN("en", "英文", SourceLanguage.ZH_TW),
-    JA("ja", "日文", SourceLanguage.ZH_TW),
-    ZH_TW("zh-TW", "繁體中文", SourceLanguage.EN);
+    EN("en"),
+    ZH_TW("zh-TW");
 
     private final String code;
-    private final String displayName;
-    private final SourceLanguage source;
 }

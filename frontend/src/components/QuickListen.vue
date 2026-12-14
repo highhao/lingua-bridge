@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue';
+import CallCaptions from './CallCaptions.vue';
 import { useGeminiStream } from '../composables/useGeminiStream.js';
 import { useTestTone } from '../composables/useTestTone.js';
 import { choices, pick, readSettings } from '../domain/deviceChoices.js';
 
 const emit = defineEmits(['meet']);
 const { directions, direction, directionsLoading, loadDirections, outputs, outputDevice,
-  microphones, microphone, authorizeDevices, state, message, start, stop,
+  microphones, microphone, authorizeDevices, state, message, hint, audioLevel, start, stop,
   originalDisplay, translatedDisplay, pendingAudio, audioArrived, receivedAudio } = useGeminiStream('', { preview: true });
 const devices = computed(() => choices(microphones.value, outputs.value));
 const active = computed(() => state.value !== 'STOPPED');
@@ -27,6 +28,7 @@ const status = computed(() => {
   if (originalDisplay.value) return '已辨識原文，等待翻譯。';
   return '請說話，等聽完譯音再按停止。';
 });
+const captionDirection = ref('');
 const busy = ref(false);
 let disposed = false;
 onUnmounted(() => { disposed = true; });
@@ -49,6 +51,7 @@ async function listen() {
       message.value = '請確認播放裝置，聽得到測試音後再按開始試聽。';
       return;
     }
+    captionDirection.value = direction.value;
     await start();
   } finally { busy.value = false; }
 }
@@ -77,10 +80,8 @@ async function listen() {
     <button v-else :disabled="busy || !direction" @click="listen">{{ busy ? '請允許麥克風…' : devices.ears.length ? '開始試聽' : '允許麥克風並選擇耳機' }}</button>
     <p v-if="active" role="status">{{ status }}</p>
     <p v-if="message" role="alert">{{ message }}</p>
-    <div v-if="originalDisplay || translatedDisplay" class="captions">
-      <strong>原文</strong><p>{{ originalDisplay }}</p>
-      <strong>譯文</strong><p>{{ translatedDisplay }}</p>
-    </div>
     <button v-if="!active && !busy" class="link" @click="emit('meet')">我想在 Meet 通話中使用 →</button>
   </section>
+  <CallCaptions v-if="captionDirection === direction && (active || originalDisplay || translatedDisplay)"
+                :key="direction" :preview="{ direction, originalDisplay, translatedDisplay, audioLevel, hint }" />
 </template>
