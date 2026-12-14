@@ -42,9 +42,9 @@ section{margin:20px auto;background:white;padding:14mm;max-width:210mm;min-heigh
 
 <h2>後端取捨與驗收邊界</h2>
 
-<p>早期短錄音流程要等使用者停止才翻譯，試用時曾等約十秒。優先改為持續串流，保留短音檔做回歸測試。Spring Boot 提供本機憑證與方向查詢，Python 直接處理 <a href="https://ai.google.dev/gemini-api/docs/live-api/live-translate">Gemini 語音串流</a>，每個方向各限一條連線，避免重複送出占用接收名額。</p>
+<p>早期短錄音流程要等使用者停止才翻譯，試用時曾等約十秒。優先改為持續串流，保留短音檔做回歸測試。Spring Boot 提供本機憑證與方向查詢，Python 直接處理 <a href="https://ai.google.dev/gemini-api/docs/live-translate">Gemini 語音串流</a>，每個方向各限一條連線，避免重複送出占用接收名額。</p>
 
-<p>已測試重複連線拒絕與逾時釋放。每條譯音串流上限 180 秒，真人通話送達、延遲與回授待驗。先確認兩人能順利接話，為降低辨識與裝置整合成本，暫不做多人辨識、聲線複製或手機版。</p>
+<p>已測試重複連線拒絕與逾時釋放。每條譯音串流上限 180 秒，本機已聽見譯音，但先前 Meet 測試仍傳出中文，送達與延遲待複驗。先確認兩人能順利接話，為降低辨識與裝置整合成本，暫不做多人辨識、聲線複製或手機版。</p>
 
 <h2>Q4　如何找到第一批使用者？</h2>
 

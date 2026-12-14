@@ -1,60 +1,53 @@
-# Lingua Bridge ｜ Windows 一對一語音翻譯原型
+# Lingua Bridge
 
-**你說中文，讓海外朋友聽到英文。朋友說英文，你在耳機裡聽中文，也能看原文與譯文。**
+讓習慣說中文的 Windows 使用者和海外朋友用語音約好下一場遊戲。你說中文，工具把英文譯音送進通話軟體。朋友照常接聽，不必安裝工具。雙向模式還能把朋友的英文轉成中文語音和字幕。
 
-Lingua Bridge 是給能讀英文、卻常在語音聊天時切回打字的繁中使用者設計的 Windows 一對一原型。第一個情境是和海外朋友約下一場遊戲，測試兩人能不能少切換畫面，仍然約對星期和時間。
+> **目前進度**　開發者已在耳機聽到本機譯音。先前 Meet 測試中，對方仍聽到中文。遠端只收到英文、實體快捷鍵和長時間延遲都還需要驗收。
 
-[產品提案與競品比較](docs/01-產品提案.md) · [Meet 操作與驗收](docs/06-通話驗收.md) · [第三方來源與授權](docs/08-第三方來源.md)
+## 先選一條路徑
 
-## 從哪裡看產品與後端
-
-- [產品提案](docs/01-產品提案.md) 說明為何先解決一對一約時間、替代方式、首月計畫與兩週驗證門檻。價格和人數都是假設。
-- [API 操作](docs/03-API.md) 可用 Swagger 或繁中 Postman 驗證正常及失敗請求，無需 Gemini Key。[實測紀錄](docs/04-驗證.md) 區分真正的本機呼叫和模擬音訊。
-- [通話驗收](docs/06-通話驗收.md) 列出尚未通過的遠端測試。開發者已在本機聽到譯音，但先前 Meet 測試中對方仍聽到中文，原因待確認。
-
-## 先選你要做的事
-
-第一次下載請先看 [啟動與建置](#啟動)。已有環境可直接選教學。
-
-| 我想… | 操作教學 |
-|---|---|
-| 自己聽一句翻譯，不開 Meet | [本機試聽，免裝驅動](docs/09-本機試聽.md) |
-| 安裝或確認 Windows 虛擬音訊線 | [VB-CABLE 安裝，含重開機後檢查](docs/10-VB-CABLE安裝.md) |
-| 讓 Meet 朋友聽到英文，自己聽中文 | [Meet 通話設定、快捷鍵與排錯](docs/11-Meet通話.md) |
-
-**Meet 快捷鍵**　先在 Meet 手動把麥克風選為 CABLE Output，工具選實體麥克風。雙向模式下按 Ctrl + Shift + F10 切換中文原聲與英文譯音，免切換裝置。Ctrl + Shift + F11 停止工具，不會將 Meet 靜音。「只送英文」模式不啟用快捷鍵。
-
-兩種翻譯都需要網路及 Gemini Key。只有 Meet 模式需要在操作工具的電腦安裝 VB-CABLE，受邀的朋友不用安裝。
-
-**狀態**　Gemini 串流、分向路由、原聲切換及停止已寫入程式。通話另一端送達、實體熱鍵、音色穩定性、回授與延遲待驗。單條 Gemini 串流上限 180 秒，切換原聲仍受此上限限制，請主動停止。限可信任的本機單人環境，勿對外開放。音訊會送 Google，測試前須雙方同意。
+| 想確認什麼 | 從哪裡開始 | 需要準備 |
+|---|---|---|
+| 產品解決誰的問題 | [產品提案](docs/01-產品/01-產品提案.md) | 可直接閱讀 |
+| 後端如何拒絕錯誤請求 | [API 與測試](docs/03-後端/02-API與測試.md) | 只需啟動 Java，免 Gemini Key |
+| 自己聽中英文譯音 | [本機試聽](docs/02-操作/01-本機試聽.md) | 三個服務、Gemini Key、麥克風和耳機 |
+| 對方能否只聽到英文 | [VB-CABLE 安裝](docs/02-操作/02-VB-CABLE安裝.md) → [Meet 通話](docs/02-操作/03-Meet通話.md) | 另需 VB-CABLE、Meet 和一位同意測試的朋友 |
 
 ## 啟動
 
-在本資料夾執行。需要 Windows、JDK 17 或 21、Maven、Node.js 22、Python 3.13、支援 AudioContext.setSinkId 的桌面瀏覽器、耳機。僅 Meet 通話需要另裝 [VB-CABLE](https://vb-audio.com/Cable/)。Gemini 需要有模型使用權限的 Key，可能產生費用。
+在 Windows 專案根目錄開啟 PowerShell。後端需要 JDK 17 或 21 及 Maven。網頁試聽另需 Node.js 22、Python 3.13 和支援指定音訊輸出的桌面瀏覽器。
 
-已建置的開發機可直接重啟 start-backend.bat、start-stream-worker.bat、start-frontend.bat，開啟 http://127.0.0.1:5173 。後端重啟後重新整理網頁。只在本機記住裝置 ID，重新整理後若裝置仍可用，選擇 Meet 時會直接進入第三步。開發工具獨立入口為 http://127.0.0.1:5173/#tools ，請在新頁面開啟。停止服務可在各自視窗按 Ctrl+C。
-
-首次建置 PowerShell 指令如下。已有相鄰 mvp 虛擬環境時批次檔優先沿用。乾淨機器可建置 .venv-live，尚未在新機重裝驗證。
+### 1. 建置後端
 
 ~~~powershell
 mvn -f backend/pom.xml package
+~~~
+
+執行 `start-backend.bat`，開啟 [Swagger UI](http://127.0.0.1:8081/swagger-ui/index.html)。只驗證 REST API 可停在這一步。舊版 WAV 整合測試缺少外部模型或測資時可能跳過。
+
+### 2. 建置網頁與語音服務
+
+~~~powershell
 npm.cmd --prefix frontend ci
 py -3.13 -m venv .venv-live
 .\.venv-live\Scripts\python.exe -m pip install -r speech-worker/requirements-live.txt
 ~~~
 
-依 .env.example 在本機 .env 設定 GEMINI_API_KEY，保留既有設定。不得把真實金鑰放進 Vue、Postman、截圖、壓縮檔或 Git。沒有 Key 時可跑 API、路由與模擬測試，不會得到真實譯音。
+參考 `.env.example`，在根目錄的 `.env` 設定 `GEMINI_API_KEY`。不要覆寫已有的設定或提交金鑰。試聽與通話都會傳送音訊給 Google，可能產生費用。通話前須取得雙方同意。
 
-## 驗收索引
+### 3. 開啟試聽
 
-- [02 架構、資料與取捨](docs/02-架構.md)
-- [03 API、Swagger、繁中 Postman 與測試指令](docs/03-API.md)
-- [04 防護、實測及限制](docs/04-驗證.md)
-- [05 AI 協作與本人決策](docs/05-AI協作.md)
-- [06 通話驗收、展示腳本與市場紀錄](docs/06-通話驗收.md)
+保留後端視窗，依序執行 `start-stream-worker.bat`、`start-frontend.bat`，開啟 [Lingua Bridge](http://127.0.0.1:5173)。重新啟動後端後請重新整理頁面。結束時先將 Meet 靜音，停止工具，再到各視窗按 `Ctrl+C`。
 
-- [07 五題產品口述稿](docs/07-產品口述稿.md)
+僅限可信任的本機環境，請勿對外開放。開發機若已有相鄰的 `mvp/.venv`，批次檔會優先使用它。全新環境安裝仍待驗證。
 
-- [08 第三方軟體與參考來源](docs/08-第三方來源.md)
+## 文件索引
 
-以編號文件為現行規格。其他文件為早期試驗記錄。舊版短 WAV／離線辨識另需相鄰 mvp 的模型、語言包與本機測試音檔，不隨 Git 散布。Gemini 主流程不依賴這些模型。
+| 順序 | 主題 | 文件 |
+|---|---|---|
+| 01 | 產品 | [產品提案](docs/01-產品/01-產品提案.md) · [產品口述稿](docs/01-產品/02-產品口述稿.md) |
+| 02 | 操作 | [本機試聽](docs/02-操作/01-本機試聽.md) · [VB-CABLE 安裝](docs/02-操作/02-VB-CABLE安裝.md) · [Meet 通話](docs/02-操作/03-Meet通話.md) |
+| 03 | 後端 | [架構與資料流](docs/03-後端/01-架構與資料流.md) · [API 與測試](docs/03-後端/02-API與測試.md) · [資安與驗證紀錄](docs/03-後端/03-資安與驗證紀錄.md) · [第三方來源](docs/03-後端/04-第三方來源.md) |
+| 04 | 驗收 | [通話驗收與展示](docs/04-驗收/01-通話驗收與展示.md) · [AI協作](docs/04-驗收/02-AI協作.md) |
+
+舊版短音檔診斷可從 [開發工具](http://127.0.0.1:5173/#tools) 進入。離線模型、語言包及音檔未隨附，Gemini 主流程不依賴這些資源。
