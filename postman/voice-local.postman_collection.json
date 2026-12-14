@@ -1,0 +1,404 @@
+{
+  "info": {
+    "name": "語音翻譯｜本機 MVP 後端測試",
+    "description": "僅供本機開發測試。請先執行取得本機 Token；Token 於後端啟動時產生。測試音檔須經授權，格式為 16 kHz、單聲道、16-bit PCM WAV，最長 10 秒。本集合不包含真實憑證或私人音訊。短音檔 API 使用本機模型，不代表 Gemini 串流或通話已完成。 先手動執行 0、1、1a、2b、2c、2d。短音檔流程需本機模型及自選 WAV。SSE 請在 3 與 5 之間另開分頁訂閱，勿整份自動執行。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8081"
+    },
+    {
+      "key": "localToken",
+      "value": ""
+    },
+    {
+      "key": "sessionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. 資安測試：未帶本機 Token 應被拒絕",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/languages/gemini-directions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('未帶 Token 應回傳 403', () => pm.response.to.have.status(403));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. 取得本機 Token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/bootstrap"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.unset('sessionId'); pm.collectionVariables.unset('localToken');",
+              "pm.test('成功取得本機 Token', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('localToken', pm.response.json().token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1a. 錯誤憑證應被拒絕",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "invalid-test-only"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/languages/gemini-directions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('預期 HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2b. 查詢已設定的 Gemini 翻譯方向",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/languages/gemini-directions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('成功取得 Gemini 翻譯方向', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data).to.be.an('array'); });"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2c. 未知語言應被拒絕",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/sessions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetLanguage\":\"INVALID\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('預期 HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('檢查錯誤代碼', () => pm.expect(pm.response.json().code).to.eql('SYS_002'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2d. 不存在的會話無法建立段落",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/sessions/00000000-0000-0000-0000-000000000000/utterances"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('預期 HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('檢查錯誤代碼', () => pm.expect(pm.response.json().code).to.eql('SESSION_001'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. 查詢本機模型的語言清單",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/languages"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('成功取得本機語言清單', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.targetLanguages).to.be.an('array'); });"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. 建立中翻英短音檔會話（需設定本機模型）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetLanguage\":\"EN\"}"
+        },
+        "url": "{{baseUrl}}/api/v1/sessions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('成功建立會話', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.collectionVariables.set('sessionId', pm.response.json().data.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3a. 重複建立會話應被拒絕",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetLanguage\":\"EN\"}"
+        },
+        "url": "{{baseUrl}}/api/v1/sessions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('預期 HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('會話衝突', () => pm.expect(pm.response.json().code).to.eql('SESSION_002'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3b. 設定下一段目標語言（預設 EN）",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetLanguage\":\"EN\"}"
+        },
+        "url": "{{baseUrl}}/api/v1/sessions/{{sessionId}}/target-language"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('預期 HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('確認目標語言', () => pm.expect(pm.response.json().data.targetLanguage).to.eql('EN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3c. 建立段落，確認會話關聯",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/sessions/{{sessionId}}/utterances"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('預期 HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('段落屬於目前會話', () => pm.expect(pm.response.json().data.sessionId).to.eql(pm.collectionVariables.get('sessionId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. 上傳合成測試 WAV（請手動選擇檔案）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "audio",
+              "type": "file",
+              "src": ""
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/api/v1/sessions/{{sessionId}}/translate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('預期 HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('原文與譯文不可空白', () => { const d = pm.response.json().data; pm.expect(d.sourceText).to.be.a('string').and.not.empty; pm.expect(d.translatedText).to.be.a('string').and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. 結束短音檔會話並清除本機 Token 變數",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/sessions/{{sessionId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('成功結束會話', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.unset('localToken');",
+              "pm.collectionVariables.unset('sessionId');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "手動測試｜訂閱 SSE，另開視窗送出 3b，完成後取消",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Local-Token",
+            "value": "{{localToken}}"
+          },
+          {
+            "key": "Accept",
+            "value": "text/event-stream"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/sessions/events"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.info.iterationCount > 0 && !pm.collectionVariables.get('localToken')) pm.execution.skipRequest();"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

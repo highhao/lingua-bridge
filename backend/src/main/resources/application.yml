@@ -1,0 +1,9 @@
+server:
+  address: 127.0.0.1
+  port: 8081
+spring:
+  servlet:
+    multipart:
+      file-size-threshold: 512KB
+      max-file-size: 350KB
+      max-request-size: 360KB
