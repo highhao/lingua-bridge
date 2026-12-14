@@ -5,7 +5,7 @@ import { useCableCheck } from '../composables/useCableCheck.js';
 import { useCall } from '../composables/useCall.js';
 import CallCaptions from './CallCaptions.vue';
 
-const { send, receive, sendOnly, step, busy, active, devices, granted, ready, live, error, scan, next, start, stop, toggle } = useCall();
+const { send, receive, step, busy, active, devices, granted, ready, live, error, scan, next, start, stop, toggle } = useCall();
 const { checking, check, stopCheck, problem } = useCableCheck(send, receive);
 const steps = ['麥克風', '耳機', '連接 Meet'];
 const question = computed(() => [
@@ -68,14 +68,17 @@ const { toneError, testSound } = useTestTone(() => receive.outputDevice, step);
             <option v-for="d in devices.cable" :key="d.deviceId" :value="d.deviceId">{{ d.label }}</option>
           </select>
           <p v-if="send.outputDevice" class="muted">已偵測到 {{ devices.cable.find(d => d.deviceId === send.outputDevice)?.label }}</p>
-          <p>Meet 麥克風請選 <strong>CABLE Output</strong>，喇叭選耳機。啟動前說話，對方應聽不到你。</p>
-          <p class="muted">Google 會翻譯語音並模擬說話者的聲線。請先取得雙方同意。回聽前請離開通話並戴耳機。</p>
+          <p>在 Meet 選 <strong>CABLE Output</strong> 當麥克風，喇叭選耳機。</p>
+          <p>接著選取 Meet 分頁，勾選「分享分頁音訊」。</p>
+          <p class="muted">Google 會持續轉錄、翻譯並模擬聲線。請先取得雙方同意，每次最多 3 分鐘。</p>
           <template v-if="ready">
-            <button class="link" :disabled="busy || !send.outputDevice" @click="check">通話前測試虛擬麥克風</button>
+            <button :disabled="busy || !send.outputDevice" @click="start">選擇 Meet 分頁並開始翻譯</button>
+            <details>
+              <summary>對方聽不到譯音？</summary>
+              <p>請先離開通話並戴上耳機，再回聽虛擬麥克風。</p>
+              <button class="link" :disabled="busy || !send.outputDevice" @click="check">測試虛擬麥克風</button>
+            </details>
             <p v-if="problem" role="alert">{{ problem }}</p>
-            <button :disabled="busy || !send.outputDevice" @click="start(true)">只送英文，不分享分頁</button>
-            <button class="secondary" :disabled="busy || !send.outputDevice" @click="start()">雙向翻譯，選擇 Meet 分頁</button>
-            <p class="muted">每次最多 3 分鐘。雙向模式請勾選分享分頁音訊，雙方語音都會持續轉錄。</p>
           </template>
           <button v-else :disabled="send.directionsLoading" @click="send.loadDirections(); receive.loadDirections()">重新連接翻譯服務</button>
         </template>
@@ -87,8 +90,8 @@ const { toneError, testSound } = useTestTone(() => receive.outputDevice, step);
       </div>
     </template>
     <template v-else>
-      <h1 role="status">{{ live ? (sendOnly ? '只送英文' : '雙向通話中') : receive.state === 'CONNECTING' ? '請分享 Meet 分頁音訊' : '正在連接，請稍候…' }}</h1>
-      <div v-if="!sendOnly" class="route">
+      <h1 role="status">{{ live ? '雙向通話中' : receive.state === 'CONNECTING' ? '請分享 Meet 分頁音訊' : '正在連接，請稍候…' }}</h1>
+      <div class="route">
         <div>我聽到的聲音<br><strong aria-live="polite">{{ receive.state !== 'RUNNING' ? '準備中' : receive.listening.original ? '對方原聲' : '中文譯音' }}</strong></div>
         <button v-if="receive.listening.tabMuted" class="secondary" :disabled="receive.state !== 'RUNNING'" @click="receive.listening.toggle">
           {{ receive.listening.original ? '聽中文譯音' : '聽對方原聲' }}
@@ -97,17 +100,16 @@ const { toneError, testSound } = useTestTone(() => receive.outputDevice, step);
       <p v-if="receive.state === 'RUNNING' && !receive.listening.tabMuted" class="muted">無法確認 Meet 原音已關閉，為避免混音，暫停中文譯音。仍可查看繁中字幕。</p>
       <div class="route">
         <div>送給對方的聲音<br><strong aria-live="polite">{{ send.state === 'ORIGINAL' ? '中文原聲' : send.state === 'RUNNING' ? '英文譯音' : '尚未送出' }}</strong></div>
-        <button v-if="!sendOnly" class="secondary" :disabled="!live" @click="toggle">{{ send.state === 'ORIGINAL' ? '改送英文譯音' : '改送中文原聲' }}</button>
+        <button class="secondary" :disabled="!live" @click="toggle">{{ send.state === 'ORIGINAL' ? '改送英文譯音' : '改送中文原聲' }}</button>
       </div>
-      <p v-if="sendOnly" role="status">{{ send.pendingAudio ? '正在送往 VB-CABLE' : send.receivedAudio ? '已收到譯音，請向對方確認' : '等待英文譯音…' }}</p>
       <p class="muted">Meet 麥克風請只選 CABLE Output。若停止後仍聽到中文，請先在 Meet 靜音並檢查麥克風。</p>
       <button class="stop" @click="stop">停止翻譯</button>
-      <p v-if="!sendOnly" class="muted">{{ send.hotkeyStatus === 'READY' ? 'Ctrl + Shift + F10 切換送出　·　Ctrl + Shift + F11 停止' : '快捷鍵尚未就緒，請使用上方按鈕。' }}</p>
+      <p class="muted">{{ send.hotkeyStatus === 'READY' ? 'Ctrl + Shift + F10 切換送出　·　Ctrl + Shift + F11 停止' : '快捷鍵尚未就緒，請使用上方按鈕。' }}</p>
     </template>
-    <div v-if="(checking || (active && sendOnly)) && send.translatedDisplay" class="captions">
+    <div v-if="checking && send.translatedDisplay" class="captions">
       <strong>英文譯文</strong><p>{{ send.translatedDisplay }}</p>
     </div>
     <p v-if="error || toneError" role="alert">{{ toneError || error }}</p>
   </section>
-  <CallCaptions v-if="active && !sendOnly" :send="send" :receive="receive" />
+  <CallCaptions v-if="active" :send="send" :receive="receive" />
 </template>

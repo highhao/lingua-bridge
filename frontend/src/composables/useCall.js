@@ -7,13 +7,12 @@ export function useCall() {
   const receive = reactive(useGeminiStream('INBOUND'));
   const step = ref(1);
   const busy = ref(false);
-  const sendOnly = ref(false);
   const active = ref(false);
   const note = ref('');
   const devices = computed(() => choices(send.microphones, send.outputs));
   const granted = computed(() => send.microphones.some(d => d.label));
   const ready = computed(() => send.direction && receive.direction);
-  const live = computed(() => (sendOnly.value || receive.state === 'RUNNING') && ['RUNNING','ORIGINAL'].includes(send.state));
+  const live = computed(() => receive.state === 'RUNNING' && ['RUNNING','ORIGINAL'].includes(send.state));
   const error = computed(() => note.value || send.message || receive.message);
   let started = false;
 
@@ -58,7 +57,7 @@ export function useCall() {
     receive.stop();
   }
 
-  function start(only = false) {
+  function start() {
     if (active.value || busy.value || !ready.value) return;
     if (!send.microphone || !receive.outputDevice || !send.outputDevice) {
       step.value = 1;
@@ -67,20 +66,14 @@ export function useCall() {
     }
     remember({ mic: send.microphone, ears: receive.outputDevice, cable: send.outputDevice });
     note.value = send.message = receive.message = '';
-    sendOnly.value = only === true;
     active.value = true;
-    if (sendOnly.value) {
-      started = true;
-      void send.start({ translatedOnly: true });
-      return;
-    }
     void receive.start();
     void send.enableHotkeys();
   }
 
   watch([() => receive.state, () => send.state, active], ([incoming, outgoing]) => {
     if (!active.value) return;
-    if ((!sendOnly.value && incoming === 'STOPPED') || (started && outgoing === 'STOPPED')) {
+    if (incoming === 'STOPPED' || (started && outgoing === 'STOPPED')) {
       if (!error.value) note.value = '通話已停止，可重新分享 Meet 分頁。';
       stop();
     } else if (!started && incoming === 'RUNNING') {
@@ -90,7 +83,7 @@ export function useCall() {
   });
 
   function toggle() {
-    if (!live.value || sendOnly.value) return;
+    if (!live.value) return;
     if (send.state === 'ORIGINAL') send.startTranslation();
     else void send.startOriginal();
   }
@@ -100,5 +93,5 @@ export function useCall() {
   }
   onMounted(() => window.addEventListener('voice-emergency-stop', silence));
   onUnmounted(() => window.removeEventListener('voice-emergency-stop', silence));
-  return { send, receive, sendOnly, step, busy, active, devices, granted, ready, live, error, scan, next, start, stop, toggle };
+  return { send, receive, step, busy, active, devices, granted, ready, live, error, scan, next, start, stop, toggle };
 }
